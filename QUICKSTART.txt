@@ -1,0 +1,36 @@
+AI Audio Coach MVP - Быстрый старт
+
+1. Установка зависимостей:
+   pip install -r requirements.txt
+
+2. Создайте файл .env и добавьте:
+   TELEGRAM_BOT_TOKEN=ваш_токен_бота
+   OPENAI_API_KEY=ваш_api_ключ
+   OPENAI_MODEL=gpt-4o
+
+3. Индексация консультаций:
+   python setup.py
+   
+   Это создаст пример файла data/consultations.json
+   Положите свои аудио файлы в data/audio/
+
+4. Запуск бота:
+   python main.py
+
+Команды бота:
+/start - начать диалог
+/reset - сбросить сессию
+
+Структура проекта:
+config.py - конфигурация
+main.py - точка входа
+setup.py - индексация консультаций
+src/
+  bot.py - Telegram бот
+  agent.py - агент сбора контекста
+  rag.py - RAG система
+  models.py - модели данных
+data/
+  consultations.json - метаданные консультаций
+  audio/ - аудио файлы
+  chroma_db/ - векторная база (создается автоматически)
