@@ -6,7 +6,6 @@ from openai import OpenAI
 from typing import Dict
 from config import TELEGRAM_BOT_TOKEN, OPENAI_API_KEY, OPENAI_MODEL, AUDIO_PATH
 from src.models import UserSession
-from src.agent import ContextAgent
 from src.rag import RAGSystem
 
 
@@ -15,7 +14,6 @@ class AudioCoachBot:
         self.bot = Bot(token=TELEGRAM_BOT_TOKEN)
         self.dp = Dispatcher()
         self.sessions: Dict[int, UserSession] = {}
-        self.agent = ContextAgent()
         self.rag = RAGSystem()
         self.openai_client = OpenAI(api_key=OPENAI_API_KEY)
         
@@ -32,13 +30,16 @@ class AudioCoachBot:
         
         await message.answer(
             "Привет! Я помогу тебе найти подходящую психологическую консультацию.\n\n"
-            "Опиши свою проблему, и я задам несколько уточняющих вопросов."
+            "Пожалуйста, подробно опиши свою проблему или ситуацию, с которой ты столкнулся. "
+            "Чем больше деталей ты предоставишь, тем лучше я смогу подобрать консультацию."
         )
     
     async def cmd_reset(self, message: types.Message):
         user_id = message.from_user.id
         self.sessions[user_id] = UserSession(user_id=user_id)
-        await message.answer("Сессия сброшена. Опиши свою проблему заново.")
+        await message.answer(
+            "Сессия сброшена. Пожалуйста, подробно опиши свою проблему или ситуацию."
+        )
     
     async def handle_message(self, message: types.Message):
         user_id = message.from_user.id
@@ -47,26 +48,15 @@ class AudioCoachBot:
             self.sessions[user_id] = UserSession(user_id=user_id)
         
         session = self.sessions[user_id]
-        session.add_message(message.text)
+        user_problem = message.text
         
-        if not session.context_ready:
-            response = self.agent.ask_clarifying_question(session)
-            
-            if "CONTEXT_READY" in response:
-                session.context_ready = True
-                await message.answer("Ищу подходящую консультацию...")
-                await self.process_search(message, session)
-            else:
-                session.add_message(response)
-                session.question_count += 1
-                await message.answer(response)
-        else:
-            await self.process_search(message, session)
+        # Сразу ищем консультацию на основе описания проблемы
+        await message.answer("Ищу подходящую консультацию...")
+        await self.process_search(message, user_problem)
     
-    async def process_search(self, message: types.Message, session: UserSession):
-        search_query = self.agent.generate_search_query(session)
-        
-        consultation = self.rag.search(search_query)
+    async def process_search(self, message: types.Message, user_problem: str):
+        # Используем описание проблемы напрямую для поиска
+        consultation = self.rag.search(user_problem)
         
         if not consultation:
             await message.answer(
@@ -75,7 +65,7 @@ class AudioCoachBot:
             )
             return
         
-        support_text = self.generate_support_message(session, consultation)
+        support_text = self.generate_support_message(user_problem, consultation)
         
         await message.answer(support_text)
         
@@ -92,7 +82,7 @@ class AudioCoachBot:
                 f"Файл аудио не найден: {consultation.audio_file}"
             )
     
-    def generate_support_message(self, session: UserSession, consultation) -> str:
+    def generate_support_message(self, user_problem: str, consultation) -> str:
         messages = [
             {
                 "role": "system",
@@ -102,7 +92,7 @@ class AudioCoachBot:
             },
             {
                 "role": "user",
-                "content": f"""Проблема пользователя: {session.get_full_context()}
+                "content": f"""Проблема пользователя: {user_problem}
 
 Найденная консультация: {consultation.title}
 Категория: {consultation.category}
